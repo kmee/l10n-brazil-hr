@@ -8,6 +8,9 @@ from odoo.addons.l10n_br_hr_sst.models.sst_dominios import COD_AGENTE_NOCIVO_AUS
 
 # agNoc/tpAval: 1 - quantitative criterion, 2 - qualitative criterion.
 TP_AVAL_QUANTITATIVO = "1"
+# agNoc/limTol: required and exclusive when tpAval = 1 and codAgNoc is one of
+# these (leiaute S-1.3): free silica and heat.
+AGENTES_COM_LIMITE_TOLERANCIA = ("01.18.001", "02.01.014")
 
 
 class ESocialS2240(models.Model):
@@ -101,8 +104,8 @@ class ESocialS2240(models.Model):
             dados["int_conc"] = f"{risco.intensidade:.4f}"
             dados["un_med"] = int(risco.un_med)
             dados["tec_medicao"] = risco.tecnica_medicao
-        if risco.limite_tolerancia:
-            dados["lim_tol"] = f"{risco.limite_tolerancia:.4f}"
+            if risco.cod_ag_noc in AGENTES_COM_LIMITE_TOLERANCIA:
+                dados["lim_tol"] = f"{risco.limite_tolerancia:.4f}"
         if risco.nr_proc_jud:
             dados["nr_proc_jud"] = risco.nr_proc_jud
 
@@ -203,6 +206,11 @@ class ESocialS2240(models.Model):
                 faltando.append(_("unidade de medida (unMed)"))
             if not risco.tecnica_medicao:
                 faltando.append(_("técnica de medição (tecMedicao)"))
+            if (
+                risco.cod_ag_noc in AGENTES_COM_LIMITE_TOLERANCIA
+                and not risco.limite_tolerancia
+            ):
+                faltando.append(_("limite de tolerância (limTol)"))
             if faltando:
                 raise UserError(
                     _(
