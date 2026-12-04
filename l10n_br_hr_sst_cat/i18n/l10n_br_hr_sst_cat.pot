@@ -389,6 +389,27 @@ msgid "Created on"
 msgstr ""
 
 #. module: l10n_br_hr_sst_cat
+#: model:ir.model.fields,field_description:l10n_br_hr_sst_cat.field_l10n_br_sst_acidente__cod_postal_exterior
+msgid "Código Postal (exterior)"
+msgstr ""
+
+#. module: l10n_br_hr_sst_cat
+#. odoo-python
+#: code:addons/l10n_br_hr_sst_cat/models/sst_acidente.py:0
+msgid ""
+"Código postal do exterior inválido: %(valor)r. O eSocial aceita de 4 a 12 "
+"caracteres."
+msgstr ""
+
+#. module: l10n_br_hr_sst_cat
+#: model:ir.model.fields,help:l10n_br_hr_sst_cat.field_l10n_br_sst_acidente__cod_postal_exterior
+msgid ""
+"Código postal do local quando o acidente ocorre em estabelecimento do "
+"empregador no exterior (codPostal do S-2210, de 4 a 12 caracteres). O CEP "
+"brasileiro não se informa nesse caso."
+msgstr ""
+
+#. module: l10n_br_hr_sst_cat
 #: model:ir.model.fields,field_description:l10n_br_hr_sst_cat.field_l10n_br_sst_cat__date_emissao
 msgid "Data de Emissão"
 msgstr ""
