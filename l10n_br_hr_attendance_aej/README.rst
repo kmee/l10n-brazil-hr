@@ -40,7 +40,8 @@ Pontos que o gerador trata com cuidado:
 - **``durJornada`` em minutos** e horário contratual por padrão de
   escala, de modo que dias com jornadas diferentes tenham códigos
   diferentes;
-- **assinatura CAdES** (``.p7s`` destacado) com o certificado A1 do
+- **assinatura CAdES** (``.p7s`` destacado, política AD-RB da
+  ICP-Brasil, PA_AD_RB_v2_4) com o certificado A1 do
   ``l10n_br_fiscal_certificate``, reusando a gestão de certificado que a
   localização fiscal já mantém. Sem certificado, o arquivo é gerado
   mesmo assim, com aviso no chatter: serve para conferência interna, mas
@@ -65,17 +66,14 @@ assina o Atestado Técnico do art. 89.
 Known issues / Roadmap
 ======================
 
-- **Atributos CAdES da assinatura do AEJ.** O art. 88, par. 2, da
-  Portaria MTP 671/2021 pede o AEJ assinado no padrão CAdES, em ``.p7s``
-  destacado. O módulo gera um CMS destacado (SHA-256, com o certificado
-  do signatário e a cadeia) pela ``cryptography``, que grava os
-  atributos assinados ``contentType``, ``messageDigest``,
-  ``signingTime`` e ``smimeCapabilities``. Ainda faltam o atributo
-  ``signing-certificate-v2`` (RFC 5035), que o CAdES-BES exige, e o
-  identificador de política de assinatura da ICP-Brasil (DOC-ICP-15.03),
-  que a ``cryptography`` não gera. A assinatura confere com
-  ``openssl cms -verify``, mas um validador CAdES estrito pode recusá-la
-  até esses atributos entrarem.
+- **Conferir a assinatura do AEJ com certificado ICP-Brasil real.** O
+  ``.p7s`` sai no padrão CAdES, destacado, com os atributos assinados
+  que a política AD-RB da ICP-Brasil exige (PA_AD_RB_v2_4:
+  ``contentType``, ``messageDigest``, ``signing-certificate-v2`` e o
+  identificador da política). Os testes assinam com certificado gerado
+  na hora e conferem a estrutura e a assinatura; a cadeia ICP-Brasil e a
+  aceitação pelo Verificador de Conformidade do ITI
+  (https://verificador.iti.gov.br) só se confirmam com um A1 real.
 
 Bug Tracker
 ===========

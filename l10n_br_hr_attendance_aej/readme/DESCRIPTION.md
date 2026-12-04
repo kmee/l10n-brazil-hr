@@ -15,7 +15,8 @@ Pontos que o gerador trata com cuidado:
   porque tratamento sem rastro é o mesmo que adulteração;
 - **`durJornada` em minutos** e horário contratual por padrão de escala, de
   modo que dias com jornadas diferentes tenham códigos diferentes;
-- **assinatura CAdES** (`.p7s` destacado) com o certificado A1 do
+- **assinatura CAdES** (`.p7s` destacado, política AD-RB da ICP-Brasil,
+  PA_AD_RB_v2_4) com o certificado A1 do
   `l10n_br_fiscal_certificate`, reusando a gestão de certificado que a
   localização fiscal já mantém. Sem certificado, o arquivo é gerado mesmo
   assim, com aviso no chatter: serve para conferência interna, mas não para a
