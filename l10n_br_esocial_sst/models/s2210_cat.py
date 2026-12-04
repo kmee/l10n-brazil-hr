@@ -105,13 +105,12 @@ class ESocialS2210(models.Model):
             if not acidente.dsc_lograd or not acidente.nr_lograd:
                 faltando.append(_("logradouro e número do local do acidente"))
             faltando += rec._faltando_endereco_brasil(acidente)
-            # localAcidente/codPostal: required when tpLocal = 2. The model has
-            # no field of its own, so the location postal code (cep_local)
-            # carries it.
-            if acidente.tp_local == TIPO_LOCAL_EXTERIOR and not acidente.cep_local:
-                faltando.append(
-                    _("código postal do local no exterior (campo CEP do local)")
-                )
+            # localAcidente/codPostal: required when tpLocal = 2 (leiaute
+            # S-1.3); the Brazilian CEP never stands in for it.
+            if acidente.tp_local == TIPO_LOCAL_EXTERIOR and not (
+                (acidente.cod_postal_exterior or "").strip()
+            ):
+                faltando.append(_("código postal do local no exterior"))
             if (
                 acidente.date_acidente >= INICIO_ULT_DIA_TRAB
                 and not acidente.ultimo_dia_trabalhado
@@ -221,7 +220,7 @@ class ESocialS2210(models.Model):
         if acidente.tp_local == TIPO_LOCAL_EXTERIOR:
             # Abroad the leiaute takes codPostal and the country (Tabela 06,
             # same code as SISCOMEX) and forbids cep, codMunic and uf.
-            dados["cod_postal_local"] = acidente.cep_local.strip()
+            dados["cod_postal_local"] = acidente.cod_postal_exterior.strip()
             if acidente.country_id.siscomex_code:
                 dados["pais_local"] = acidente.country_id.siscomex_code
         else:
