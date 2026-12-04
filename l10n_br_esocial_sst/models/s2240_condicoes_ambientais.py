@@ -11,6 +11,29 @@ TP_AVAL_QUANTITATIVO = "1"
 # agNoc/limTol: required and exclusive when tpAval = 1 and codAgNoc is one of
 # these (leiaute S-1.3): free silica and heat.
 AGENTES_COM_LIMITE_TOLERANCIA = ("01.18.001", "02.01.014")
+# agNoc/dscAgNoc: required when codAgNoc is one of these (leiaute S-1.3), with
+# 1 to 100 characters.
+AGENTES_COM_DESCRICAO = (
+    "01.01.001",
+    "01.02.001",
+    "01.03.001",
+    "01.04.001",
+    "01.05.001",
+    "01.06.001",
+    "01.07.001",
+    "01.08.001",
+    "01.09.001",
+    "01.10.001",
+    "01.12.001",
+    "01.13.001",
+    "01.14.001",
+    "01.15.001",
+    "01.16.001",
+    "01.17.001",
+    "01.18.001",
+    "05.01.001",
+)
+DSC_AG_NOC_MAX = 100
 
 
 class ESocialS2240(models.Model):
@@ -95,8 +118,9 @@ class ESocialS2240(models.Model):
             # 09.01.001 goes alone: leiaute S-1.3 forbids the epcEpi group
             # (CONDICAO_GRUPO N) and tpAval, and dscAgNoc since 2024-04-22.
             return dados
-        if risco.descricao:
-            dados["dsc_ag_noc"] = risco.descricao
+        descricao = (risco.descricao or "").strip()
+        if descricao:
+            dados["dsc_ag_noc"] = descricao
         dados["tp_aval"] = int(risco.tp_aval)
         if risco.tp_aval == TP_AVAL_QUANTITATIVO:
             # intConc, unMed and tecMedicao: required and exclusive when
@@ -196,6 +220,32 @@ class ESocialS2240(models.Model):
                     "avaliação (quantitativo ou qualitativo) no fator de risco."
                 )
                 % {"nome": nome, "agente": agente}
+            )
+        # agNoc/dscAgNoc: required for the agents of AGENTES_COM_DESCRICAO,
+        # 1 to 100 characters (leiaute S-1.3).
+        descricao = (risco.descricao or "").strip()
+        if risco.cod_ag_noc in AGENTES_COM_DESCRICAO and not descricao:
+            raise UserError(
+                _(
+                    "S-2240 de %(nome)s, agente %(agente)s: informe a descrição "
+                    "do agente nocivo no fator de risco. O eSocial a exige para "
+                    "este agente."
+                )
+                % {"nome": nome, "agente": agente}
+            )
+        if len(descricao) > DSC_AG_NOC_MAX:
+            raise UserError(
+                _(
+                    "S-2240 de %(nome)s, agente %(agente)s: a descrição do "
+                    "agente nocivo tem %(tamanho)s caracteres; o eSocial aceita "
+                    "até %(maximo)s."
+                )
+                % {
+                    "nome": nome,
+                    "agente": agente,
+                    "tamanho": len(descricao),
+                    "maximo": DSC_AG_NOC_MAX,
+                }
             )
         if risco.tp_aval == TP_AVAL_QUANTITATIVO:
             # agNoc/intConc, unMed and tecMedicao: required when tpAval = 1.

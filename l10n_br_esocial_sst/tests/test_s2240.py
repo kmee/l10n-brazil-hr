@@ -210,6 +210,29 @@ class TestS2240(EsocialSstCommon):
         self.risco.tp_aval = "2"
         self.assertNotIn("lim_tol", evento._to_esociallib_dict()["ag_noc"][0])
 
+    def test_descricao_do_agente_obrigatoria(self):
+        """agNoc/dscAgNoc: obrigatório se codAgNoc = [01.01.001, ...,
+        01.18.001, 05.01.001], de 1 a 100 caracteres (leiaute S-1.3)."""
+        evento = self._cria_s2240()
+        self.risco.write(
+            {
+                "agente_nocivo_id": self.env.ref(
+                    "l10n_br_esocial.agente_noc_01_01_001"
+                ).id,
+                "tp_aval": "2",
+                "descricao": False,
+            }
+        )
+        with self.assertRaisesRegex(UserError, "descrição do agente nocivo"):
+            evento.action_validar()
+        self.risco.descricao = "x" * 101
+        with self.assertRaisesRegex(UserError, "descrição do agente nocivo"):
+            evento.action_validar()
+        self.risco.descricao = " Fumos de solda com arsênio "
+        self.assertTrue(evento.action_validar())
+        ag_noc = evento._to_esociallib_dict()["ag_noc"][0]
+        self.assertEqual(ag_noc["dsc_ag_noc"], "Fumos de solda com arsênio")
+
     def test_valida_so_ausencia_de_risco(self):
         """Ausência sozinha no evento é válida, sem EPC, EPI nem entrega."""
         risco_ausencia = self.env["l10n_br.sst.risco"].create(
