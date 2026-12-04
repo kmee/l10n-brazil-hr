@@ -1,5 +1,6 @@
-Geração do **AEJ - Arquivo Eletrônico de Jornada** (Anexo VI da Portaria MTP
-671/2021) e do **espelho de ponto** (art. 84).
+Geração do **AEJ - Arquivo Eletrônico de Jornada** (art. 83 da Portaria MTP
+671/2021, leiaute versão "002" publicado no gov.br) e do **espelho de ponto**
+(art. 84).
 
 O AEJ é o arquivo do **PTRP**, não do REP: é ele que carrega o tratamento -
 marcações desconsideradas com motivo, inclusões manuais, ausências e banco de

@@ -307,7 +307,9 @@ class TestAej(TransactionCase):
         self.assertEqual(campos[2], "12345678000195")
         self.assertEqual(campos[6], "2026-03-02")
         self.assertEqual(campos[7], "2026-03-03")
-        self.assertEqual(campos[9], aej_layout.VERSAO_LEIAUTE)
+        # Leiaute vigente publicado no gov.br (art. 83, I): versaoAej "002".
+        # O "001" era o do Anexo VI, revogado pela Portaria MTP 1.486/2022.
+        self.assertEqual(campos[9], "002")
 
     def test_registro_02_identifica_o_rep(self):
         self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))
