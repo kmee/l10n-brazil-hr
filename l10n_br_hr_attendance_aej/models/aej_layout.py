@@ -35,7 +35,13 @@ DELIMITADOR = "|"
 # for the alphanumeric CNPJ; "001" was the revoked Anexo VI.
 VERSAO_LEIAUTE = "002"
 
-# Campos de cada tipo de registro, na ordem do Anexo VI.
+# Last line of the file ("Assinatura digital" in the layout): the assinDigital
+# field, 100 positions, with this literal padded with spaces to the right.
+# The signature itself goes in the detached .p7s (art. 88, par. 2).
+ASSINATURA_EM_ARQUIVO = "ASSINATURA_DIGITAL_EM_ARQUIVO_P7S"
+TAMANHO_ASSINATURA = 100
+
+# Campos de cada tipo de registro, na ordem do leiaute.
 CAMPOS = {
     "01": (
         "tipoReg",

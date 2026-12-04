@@ -285,12 +285,12 @@ class TestAej(TransactionCase):
         linhas = self._linhas(conteudo)
         self.assertTrue(nome.startswith("AEJ12345678000195"))
         self.assertTrue(linhas[0].startswith("01|"))
-        self.assertTrue(linhas[-1].startswith("99|"))
+        self.assertTrue(linhas[-2].startswith("99|"))
         self.assertTrue(conteudo.endswith(aej_layout.TERMINADOR_LINHA))
         # Cada linha tem exatamente os campos do seu tipo: campo opcional
         # vazio continua ocupando a sua posição entre pipes, senão o leitor do
         # fisco desloca todos os campos seguintes.
-        for linha in linhas:
+        for linha in linhas[:-1]:
             tipo = linha.split("|")[0]
             self.assertEqual(
                 len(linha.split("|")),
@@ -423,6 +423,22 @@ class TestAej(TransactionCase):
         campos = self._por_tipo(conteudo, "08")[0].split("|")
         self.assertEqual(campos[1], "Odoo PTRP")
         self.assertEqual(campos[2], "16.0")
+
+    def test_arquivo_termina_com_o_registro_de_assinatura(self):
+        """Leiaute "002", "Assinatura digital": depois do trailer, o campo
+        assinDigital (100 posições) com o literal
+        "ASSINATURA_DIGITAL_EM_ARQUIVO_P7S" e espaços à direita; a assinatura
+        vai no .p7s destacado (art. 88, par. 2)."""
+        self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))
+        periodo = self._periodo()
+        _nome, conteudo = periodo.gerar_aej()
+        registros = conteudo.split(aej_layout.TERMINADOR_LINHA)
+        # Toda linha termina em CR LF, inclusive a da assinatura.
+        self.assertEqual(registros[-1], "")
+        assinatura = registros[-2]
+        self.assertEqual(len(assinatura), 100)
+        self.assertEqual(assinatura.rstrip(" "), "ASSINATURA_DIGITAL_EM_ARQUIVO_P7S")
+        self.assertTrue(registros[-3].startswith("99|"))
 
     def test_trailer_conta_os_registros(self):
         self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))

@@ -29,9 +29,9 @@ de ponto** (art. 84).
 O AEJ é o arquivo do **PTRP**, não do REP: é ele que carrega o
 tratamento - marcações desconsideradas com motivo, inclusões manuais,
 ausências e banco de horas - que o AFD, por ser imutável, não pode
-conter. O arquivo sai com os registros 01 a 08 e o trailer 99,
-delimitados por pipe, em ISO-8859-1, e com o fuso obrigatório em cada
-data e hora.
+conter. O arquivo sai com os registros 01 a 08, o trailer 99 e a linha
+de assinatura (``ASSINATURA_DIGITAL_EM_ARQUIVO_P7S``), delimitados por
+pipe, em ISO-8859-1, e com o fuso obrigatório em cada data e hora.
 
 Pontos que o gerador trata com cuidado:
 

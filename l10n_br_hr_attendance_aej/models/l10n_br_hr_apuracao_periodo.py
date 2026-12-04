@@ -313,6 +313,9 @@ class L10nBrHrApuracaoPeriodo(models.Model):
         for tipo, quantidade in contagem.items():
             trailer[f"qtRegistrosTipo{tipo}"] = quantidade
         linhas.append(aej_layout.monta_registro("99", trailer))
+        linhas.append(
+            aej_layout.ASSINATURA_EM_ARQUIVO.ljust(aej_layout.TAMANHO_ASSINATURA)
+        )
 
         conteudo = aej_layout.TERMINADOR_LINHA.join(linhas)
         conteudo += aej_layout.TERMINADOR_LINHA
