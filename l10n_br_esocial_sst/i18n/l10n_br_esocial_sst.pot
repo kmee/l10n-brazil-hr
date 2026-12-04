@@ -67,6 +67,12 @@ msgstr ""
 #. module: l10n_br_esocial_sst
 #. odoo-python
 #: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
+msgid "CEP do local do acidente, com 8 dígitos"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
 msgid "CID"
 msgstr ""
 
@@ -448,6 +454,30 @@ msgstr ""
 #. odoo-python
 #: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
 msgid ""
+"S-2240 de %(nome)s, agente %(agente)s: a avaliação quantitativa exige "
+"%(campos)s no fator de risco."
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
+msgid ""
+"S-2240 de %(nome)s, agente %(agente)s: a descrição do agente nocivo tem "
+"%(tamanho)s caracteres; o eSocial aceita até %(maximo)s."
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
+msgid ""
+"S-2240 de %(nome)s, agente %(agente)s: informe a descrição do agente nocivo "
+"no fator de risco. O eSocial a exige para este agente."
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
+msgid ""
 "S-2240 de %(nome)s, agente %(agente)s: informe o tipo de avaliação "
 "(quantitativo ou qualitativo) no fator de risco."
 msgstr ""
@@ -543,6 +573,12 @@ msgstr ""
 #. module: l10n_br_esocial_sst
 #. odoo-python
 #: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
+msgid "UF do local do acidente"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
 msgid "UF do órgão de classe do emitente (CRM ou CRO)"
 msgstr ""
 
@@ -570,7 +606,7 @@ msgstr ""
 #. module: l10n_br_esocial_sst
 #. odoo-python
 #: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
-msgid "código postal do local no exterior (campo CEP do local)"
+msgid "código postal do local no exterior"
 msgstr ""
 
 #. module: l10n_br_esocial_sst
@@ -630,8 +666,26 @@ msgstr ""
 
 #. module: l10n_br_esocial_sst
 #. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
+msgid "intensidade ou concentração (intConc)"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
+msgid "limite de tolerância (limTol)"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
 #: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
 msgid "logradouro e número do local do acidente"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
+msgid "município do local do acidente (código IBGE)"
 msgstr ""
 
 #. module: l10n_br_esocial_sst
@@ -654,8 +708,26 @@ msgstr ""
 
 #. module: l10n_br_esocial_sst
 #. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2210_cat.py:0
+msgid "país do local no exterior (com o código da Tabela 06)"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
 #: code:addons/l10n_br_esocial_sst/models/s2220_monitoramento_saude.py:0
 msgid "tipo de ASO"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
+msgid "técnica de medição (tecMedicao)"
+msgstr ""
+
+#. module: l10n_br_esocial_sst
+#. odoo-python
+#: code:addons/l10n_br_esocial_sst/models/s2240_condicoes_ambientais.py:0
+msgid "unidade de medida (unMed)"
 msgstr ""
 
 #. module: l10n_br_esocial_sst
