@@ -5,15 +5,13 @@ import base64
 import logging
 
 import pytz
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.serialization import pkcs7
 from erpbrasil.base.fiscal import cnpj_cpf
 from erpbrasil.base.misc import punctuation_rm
 
 from odoo import _, fields, models
 from odoo.exceptions import UserError, ValidationError
 
-from . import aej_layout
+from . import aej_layout, assinatura_cades
 
 _logger = logging.getLogger(__name__)
 
@@ -313,6 +311,9 @@ class L10nBrHrApuracaoPeriodo(models.Model):
         for tipo, quantidade in contagem.items():
             trailer[f"qtRegistrosTipo{tipo}"] = quantidade
         linhas.append(aej_layout.monta_registro("99", trailer))
+        linhas.append(
+            aej_layout.ASSINATURA_EM_ARQUIVO.ljust(aej_layout.TAMANHO_ASSINATURA)
+        )
 
         conteudo = aej_layout.TERMINADOR_LINHA.join(linhas)
         conteudo += aej_layout.TERMINADOR_LINHA
@@ -375,11 +376,10 @@ class L10nBrHrApuracaoPeriodo(models.Model):
     def _assinar_aej(self, conteudo_bruto):
         """Detached signature (.p7s) of the AEJ, when there is a certificate.
 
-        Art. 88, par. 2 of Portaria MTP 671/2021: CAdES (CMS) signature
-        stored in a detached ``.p7s``. Signs the exact AEJ bytes (``Binary``:
-        no MIME canonicalization) with SHA-256 and embeds the signer
-        certificate and its chain. See ``readme/ROADMAP.md`` for the CAdES
-        attributes not generated yet.
+        Art. 88, par. 2 of Portaria MTP 671/2021: CAdES signature stored in
+        a detached ``.p7s``, under the ICP-Brasil AD-RB policy (see
+        ``assinatura_cades``). Signs the exact AEJ bytes with SHA-256 and
+        embeds the signer certificate and its chain.
 
         Without a certificate the file is still generated: it already serves
         for internal review, and blocking it would leave HR with nothing.
@@ -398,16 +398,11 @@ class L10nBrHrApuracaoPeriodo(models.Model):
                     )
                 )
                 return None
-            builder = (
-                pkcs7.PKCS7SignatureBuilder()
-                .set_data(conteudo_bruto)
-                .add_signer(certificado.cert, certificado.key, hashes.SHA256())
-            )
-            for cadeia in certificado.othercerts or []:
-                builder = builder.add_certificate(cadeia)
-            return builder.sign(
-                serialization.Encoding.DER,
-                [pkcs7.PKCS7Options.DetachedSignature, pkcs7.PKCS7Options.Binary],
+            return assinatura_cades.assinar_cades_ad_rb(
+                conteudo_bruto,
+                certificado.cert,
+                certificado.key,
+                certificado.othercerts or [],
             )
         except Exception:
             _logger.exception("Falha ao assinar o AEJ do período %s", self.name)

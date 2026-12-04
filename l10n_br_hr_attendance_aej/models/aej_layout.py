@@ -2,9 +2,15 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 """Leiaute do AEJ - Arquivo Eletrônico de Jornada.
 
-**Anexo VI da Portaria MTP 671/2021.** Diferente do AFD, que é posicional, o
-AEJ é delimitado por ``|`` (pipe): cada linha é um registro e cada campo
-termina em pipe, exceto o último.
+**Leiaute publicado no gov.br** (art. 83, I, da Portaria MTP 671/2021, na
+redação da Portaria MTP 1.486/2022, que revogou o Anexo VI e levou a
+especificação para o portal), versão "002"::
+
+    https://www.gov.br/trabalho-e-emprego/pt-br/assuntos/inspecao-do-trabalho/
+    fiscalizacao-do-trabalho/leiaute-do-arquivo-eletronico-de-jornada-aej.pdf
+
+Diferente do AFD, que é posicional, o AEJ é delimitado por ``|`` (pipe): cada
+linha é um registro e cada campo termina em pipe, exceto o último.
 
 Regras do anexo que o gerador respeita:
 
@@ -25,9 +31,17 @@ from datetime import timedelta
 ENCODING_AEJ = "iso-8859-1"
 TERMINADOR_LINHA = "\r\n"
 DELIMITADOR = "|"
-VERSAO_LEIAUTE = "001"
+# The "002" layout makes idtEmpregador and idtDesenv alphanumeric (type A),
+# for the alphanumeric CNPJ; "001" was the revoked Anexo VI.
+VERSAO_LEIAUTE = "002"
 
-# Campos de cada tipo de registro, na ordem do Anexo VI.
+# Last line of the file ("Assinatura digital" in the layout): the assinDigital
+# field, 100 positions, with this literal padded with spaces to the right.
+# The signature itself goes in the detached .p7s (art. 88, par. 2).
+ASSINATURA_EM_ARQUIVO = "ASSINATURA_DIGITAL_EM_ARQUIVO_P7S"
+TAMANHO_ASSINATURA = 100
+
+# Campos de cada tipo de registro, na ordem do leiaute.
 CAMPOS = {
     "01": (
         "tipoReg",

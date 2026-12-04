@@ -12,10 +12,10 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from asn1crypto import cms
+from asn1crypto import cms, core
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, padding, rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
 from erpbrasil.assinatura.certificado import Certificado
@@ -25,7 +25,7 @@ from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 
-from ..models import aej_layout
+from ..models import aej_layout, assinatura_cades
 from ..models.l10n_br_hr_apuracao_periodo import L10nBrHrApuracaoPeriodo
 
 _LOGGER_PERIODO = (
@@ -33,10 +33,23 @@ _LOGGER_PERIODO = (
 )
 _SENHA_PFX = "senha-de-teste"
 
+# Política AD-RB CAdES v2.4 da ICP-Brasil, como publicada pelo ITI na LPA
+# (http://politicas.icpbrasil.gov.br/LPA_CAdES.der, vigência de 12/06/2025 a
+# 22/10/2037). O hash é o interno da própria PA (DOC-ICP-15.03, nota 2 do
+# anexo), não o da LPA.
+_OID_PA_AD_RB_V2_4 = "2.16.76.1.7.1.1.2.4"
+_HASH_PA_AD_RB_V2_4 = bytes.fromhex(
+    "1F3C904C44C392FEEF447E21FAA7A04E85D9C0153346320F557B7042AF5DCF13"
+)
+_URI_PA_AD_RB_V2_4 = "http://politicas.icpbrasil.gov.br/PA_AD_RB_v2_4.der"
+# SHA-256 sem o campo parameters (DOC-ICP-15.03, nota 3 do anexo).
+_SHA256_SEM_PARAMETROS = bytes.fromhex("300b0609608648016503040201")
 
-def _gera_pfx():
+
+def _gera_pfx(chave=None):
     """PFX gerado na hora, como o A1 que a empresa cadastra: certificado do
-    titular emitido por uma AC de teste, que vai junto como cadeia."""
+    titular emitido por uma AC de teste, que vai junto como cadeia. A chave do
+    titular é RSA 2048, salvo quando o teste passa outra."""
     agora = datetime.utcnow()
 
     def emite(nome_comum, chave, emissor, chave_emissor):
@@ -59,7 +72,7 @@ def _gera_pfx():
 
     chave_ac = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     ac = emite("AC DE TESTE", chave_ac, None, chave_ac)
-    chave = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    chave = chave or rsa.generate_private_key(public_exponent=65537, key_size=2048)
     certificado = emite(
         "EMPRESA DE TESTE LTDA:12345678000195", chave, ac.subject, chave_ac
     )
@@ -285,12 +298,12 @@ class TestAej(TransactionCase):
         linhas = self._linhas(conteudo)
         self.assertTrue(nome.startswith("AEJ12345678000195"))
         self.assertTrue(linhas[0].startswith("01|"))
-        self.assertTrue(linhas[-1].startswith("99|"))
+        self.assertTrue(linhas[-2].startswith("99|"))
         self.assertTrue(conteudo.endswith(aej_layout.TERMINADOR_LINHA))
         # Cada linha tem exatamente os campos do seu tipo: campo opcional
         # vazio continua ocupando a sua posição entre pipes, senão o leitor do
         # fisco desloca todos os campos seguintes.
-        for linha in linhas:
+        for linha in linhas[:-1]:
             tipo = linha.split("|")[0]
             self.assertEqual(
                 len(linha.split("|")),
@@ -307,7 +320,9 @@ class TestAej(TransactionCase):
         self.assertEqual(campos[2], "12345678000195")
         self.assertEqual(campos[6], "2026-03-02")
         self.assertEqual(campos[7], "2026-03-03")
-        self.assertEqual(campos[9], aej_layout.VERSAO_LEIAUTE)
+        # Leiaute vigente publicado no gov.br (art. 83, I): versaoAej "002".
+        # O "001" era o do Anexo VI, revogado pela Portaria MTP 1.486/2022.
+        self.assertEqual(campos[9], "002")
 
     def test_registro_02_identifica_o_rep(self):
         self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))
@@ -422,6 +437,22 @@ class TestAej(TransactionCase):
         self.assertEqual(campos[1], "Odoo PTRP")
         self.assertEqual(campos[2], "16.0")
 
+    def test_arquivo_termina_com_o_registro_de_assinatura(self):
+        """Leiaute "002", "Assinatura digital": depois do trailer, o campo
+        assinDigital (100 posições) com o literal
+        "ASSINATURA_DIGITAL_EM_ARQUIVO_P7S" e espaços à direita; a assinatura
+        vai no .p7s destacado (art. 88, par. 2)."""
+        self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))
+        periodo = self._periodo()
+        _nome, conteudo = periodo.gerar_aej()
+        registros = conteudo.split(aej_layout.TERMINADOR_LINHA)
+        # Toda linha termina em CR LF, inclusive a da assinatura.
+        self.assertEqual(registros[-1], "")
+        assinatura = registros[-2]
+        self.assertEqual(len(assinatura), 100)
+        self.assertEqual(assinatura.rstrip(" "), "ASSINATURA_DIGITAL_EM_ARQUIVO_P7S")
+        self.assertTrue(registros[-3].startswith("99|"))
+
     def test_trailer_conta_os_registros(self):
         self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))
         periodo = self._periodo()
@@ -499,6 +530,11 @@ class TestAej(TransactionCase):
         }
         self.assertEqual(atributos["content_type"], "data")
         self.assertEqual(atributos["message_digest"], hashlib.sha256(bruto).digest())
+        self.assertTrue(atributos["signing_time"])
+        self._confere_atributos_ad_rb(dados, assinante, certificado)
+        self.assertEqual(
+            assinante["signature_algorithm"]["algorithm"].native, "sha256_rsa"
+        )
         # RFC 5652, 5.4: a assinatura cobre o DER dos atributos assinados
         # com a etiqueta de SET OF no lugar da [0] implícita.
         assinados = b"\x31" + assinante["signed_attrs"].dump()[1:]
@@ -509,6 +545,83 @@ class TestAej(TransactionCase):
             hashes.SHA256(),
         )
         self._confere_com_openssl(p7s, bruto)
+
+    def test_assinatura_com_chave_ec(self):
+        """A PA_AD_RB_v2_4 aceita ecdsa-with-SHA256 (chave de 256 bits ou
+        mais), além de RSA 2048."""
+        pfx, certificado, _ac = _gera_pfx(chave=ec.generate_private_key(ec.SECP256R1()))
+        self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))
+        periodo = self._periodo()
+        with self._certificado_da_empresa(side_effect=self._certificado_lido(pfx)):
+            periodo.action_gerar_aej()
+        self.assertTrue(periodo.aej_p7s, "AEJ sem assinatura com chave EC")
+        bruto = base64.b64decode(periodo.aej_file)
+        p7s = base64.b64decode(periodo.aej_p7s)
+        dados = cms.ContentInfo.load(p7s, strict=True)["content"]
+        (assinante,) = dados["signer_infos"]
+        self._confere_atributos_ad_rb(dados, assinante, certificado)
+        self.assertEqual(
+            assinante["signature_algorithm"]["algorithm"].native, "sha256_ecdsa"
+        )
+        certificado.public_key().verify(
+            assinante["signature"].native,
+            b"\x31" + assinante["signed_attrs"].dump()[1:],
+            ec.ECDSA(hashes.SHA256()),
+        )
+        self._confere_com_openssl(p7s, bruto)
+
+    def test_chave_fora_da_politica_nao_assina(self):
+        """Chave sem algoritmo previsto na assinatura do AEJ não gera um .p7s
+        que o validador recusaria: a assinatura falha antes."""
+        _pfx, certificado, _ac = _gera_pfx()
+        with self.assertRaises(ValueError):
+            assinatura_cades.assinar_cades_ad_rb(
+                b"01|", certificado, ed25519.Ed25519PrivateKey.generate()
+            )
+
+    def _confere_atributos_ad_rb(self, dados, assinante, certificado):
+        """Atributos assinados obrigatórios da AD-RB CAdES (DOC-ICP-15.03,
+        tabela A.2, e PA_AD_RB_v2_4): content-type, message-digest,
+        signing-certificate-v2 e signature-policy-identifier."""
+        por_oid = {
+            atributo["type"].dotted: atributo["values"][0]
+            for atributo in assinante["signed_attrs"]
+        }
+        self.assertLessEqual(
+            {
+                "1.2.840.113549.1.9.3",
+                "1.2.840.113549.1.9.4",
+                "1.2.840.113549.1.9.16.2.47",
+                "1.2.840.113549.1.9.16.2.15",
+            },
+            set(por_oid),
+        )
+        # Hash sem parameters no SignedData e no SignerInfo (nota 3).
+        self.assertEqual(dados["digest_algorithms"][0].dump(), _SHA256_SEM_PARAMETROS)
+        self.assertEqual(assinante["digest_algorithm"].dump(), _SHA256_SEM_PARAMETROS)
+
+        # signing-certificate-v2 (RFC 5035): ESSCertIDv2 do certificado do
+        # signatário. Com SHA-256, o default, hashAlgorithm não é codificado
+        # (nota 4): o primeiro campo é direto o certHash (OCTET STRING).
+        (ess,) = por_oid["1.2.840.113549.1.9.16.2.47"]["certs"]
+        self.assertEqual(ess.contents[:1], b"\x04")
+        cert_der = certificado.public_bytes(serialization.Encoding.DER)
+        self.assertEqual(ess["cert_hash"].native, hashlib.sha256(cert_der).digest())
+        self.assertEqual(
+            ess["issuer_serial"]["serial_number"].native, certificado.serial_number
+        )
+
+        # signature-policy-identifier (RFC 5126, 5.8.1): OID e hash da PA, e
+        # um único qualificador spuri com a URL da PA (nota 1).
+        politica = core.Sequence.load(por_oid["1.2.840.113549.1.9.16.2.15"].dump())
+        self.assertEqual(politica[0].dotted, _OID_PA_AD_RB_V2_4)
+        self.assertEqual(politica[1][0].dump(), _SHA256_SEM_PARAMETROS)
+        self.assertEqual(politica[1][1].native, _HASH_PA_AD_RB_V2_4)
+        qualificador = politica[2][0]
+        # Um só qualificador: a SEQUENCE OF contém exatamente ele.
+        self.assertEqual(politica[2].contents, qualificador.dump())
+        self.assertEqual(qualificador[0].dotted, "1.2.840.113549.1.9.16.5.1")
+        self.assertEqual(qualificador[1].native, _URI_PA_AD_RB_V2_4)
 
     def test_espelho_de_ponto_renderiza(self):
         self._marcar(2, (8, 0), (12, 0), (13, 0), (17, 0))

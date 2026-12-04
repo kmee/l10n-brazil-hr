@@ -1,10 +1,12 @@
-Geração do **AEJ - Arquivo Eletrônico de Jornada** (Anexo VI da Portaria MTP
-671/2021) e do **espelho de ponto** (art. 84).
+Geração do **AEJ - Arquivo Eletrônico de Jornada** (art. 83 da Portaria MTP
+671/2021, leiaute versão "002" publicado no gov.br) e do **espelho de ponto**
+(art. 84).
 
 O AEJ é o arquivo do **PTRP**, não do REP: é ele que carrega o tratamento -
 marcações desconsideradas com motivo, inclusões manuais, ausências e banco de
 horas - que o AFD, por ser imutável, não pode conter. O arquivo sai com os
-registros 01 a 08 e o trailer 99, delimitados por pipe, em ISO-8859-1, e com o
+registros 01 a 08, o trailer 99 e a linha de assinatura
+(`ASSINATURA_DIGITAL_EM_ARQUIVO_P7S`), delimitados por pipe, em ISO-8859-1, e com o
 fuso obrigatório em cada data e hora.
 
 Pontos que o gerador trata com cuidado:
@@ -13,7 +15,8 @@ Pontos que o gerador trata com cuidado:
   porque tratamento sem rastro é o mesmo que adulteração;
 - **`durJornada` em minutos** e horário contratual por padrão de escala, de
   modo que dias com jornadas diferentes tenham códigos diferentes;
-- **assinatura CAdES** (`.p7s` destacado) com o certificado A1 do
+- **assinatura CAdES** (`.p7s` destacado, política AD-RB da ICP-Brasil,
+  PA_AD_RB_v2_4) com o certificado A1 do
   `l10n_br_fiscal_certificate`, reusando a gestão de certificado que a
   localização fiscal já mantém. Sem certificado, o arquivo é gerado mesmo
   assim, com aviso no chatter: serve para conferência interna, mas não para a
