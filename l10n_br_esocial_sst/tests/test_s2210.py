@@ -305,6 +305,24 @@ class TestS2210(EsocialSstCommon):
         for tag in ("cep", "codMunic", "uf", "ideLocalAcid"):
             self.assertIsNone(local.find(f"e:{tag}", ns))
 
+    def test_local_no_exterior_exige_pais(self):
+        """localAcidente/pais: obrigatório se tpLocal = [2], com código válido
+        da Tabela 06 (leiaute S-1.3)."""
+        argentina = self.env.ref("base.ar")
+        self.acidente.write(
+            {"tp_local": "2", "cod_postal_exterior": "C1425ABC", "country_id": False}
+        )
+        evento = self.cat.action_gerar_s2210()
+        with self.assertRaisesRegex(UserError, "país do local no exterior"):
+            evento._validar_antes_do_envio()
+        codigo = argentina.siscomex_code
+        self.acidente.country_id = argentina
+        argentina.siscomex_code = False
+        with self.assertRaisesRegex(UserError, "país do local no exterior"):
+            evento._validar_antes_do_envio()
+        argentina.siscomex_code = codigo
+        self.assertEqual(evento._to_esociallib_dict()["pais_local"], codigo)
+
     def test_local_no_brasil_exige_cep_municipio_e_uf(self):
         """localAcidente no S-1.3: cep obrigatório se tpLocal = [1, 3, 5];
         codMunic e uf obrigatórios se tpLocal = [1, 3, 4, 5]."""
