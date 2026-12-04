@@ -122,10 +122,23 @@
                                 </group>
                                 <group>
                                     <field name="bairro_local" />
-                                    <field name="cep_local" />
-                                    <field name="city_id" />
-                                    <field name="state_id" />
-                                    <field name="country_id" />
+                                    <field
+                                        name="cep_local"
+                                        invisible="tp_local == '2'"
+                                    />
+                                    <field name="city_id" invisible="tp_local == '2'" />
+                                    <field
+                                        name="state_id"
+                                        invisible="tp_local == '2'"
+                                    />
+                                    <field
+                                        name="cod_postal_exterior"
+                                        invisible="tp_local != '2'"
+                                    />
+                                    <field
+                                        name="country_id"
+                                        invisible="tp_local != '2'"
+                                    />
                                 </group>
                             </group>
                             <group

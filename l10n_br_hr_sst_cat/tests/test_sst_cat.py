@@ -1,7 +1,9 @@
 # Copyright 2026 KMEE
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
+import importlib.util
 from datetime import date
+from pathlib import Path
 
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests import tagged
@@ -279,3 +281,49 @@ class TestSstCat(SstCommon):
     def test_regra_multiempresa(self):
         regra = self.env.ref("l10n_br_hr_sst_cat.l10n_br_sst_cat_company_rule")
         self.assertEqual(regra.model_id.model, "l10n_br.sst.cat")
+
+    def test_abrir_cats_do_acidente(self):
+        acidente = self._cria_acidente()
+        acidente.action_registrar()
+        acao = acidente.action_view_cats()
+        self.assertEqual(
+            self.env["l10n_br.sst.cat"].search(acao["domain"]), acidente.cat_ids
+        )
+        self.assertEqual(acao["context"], {"default_acidente_id": acidente.id})
+
+    # Local no exterior: codPostal tem campo próprio
+
+    def test_codigo_postal_exterior_de_4_a_12_caracteres(self):
+        """localAcidente/codPostal do S-1.3 tem de 4 a 12 caracteres."""
+        acidente = self._cria_acidente(
+            tp_local="2", cod_postal_exterior="C1425ABC", cep_local=False
+        )
+        self.assertEqual(acidente.cod_postal_exterior, "C1425ABC")
+        for invalido in ("123", "1234567890123"):
+            with self.assertRaises(ValidationError):
+                acidente.cod_postal_exterior = invalido
+
+    def test_migracao_leva_o_codigo_estrangeiro_para_o_campo_proprio(self):
+        """Antes o codPostal do exterior ficava no CEP do local (8 posições)."""
+        exterior = self._cria_acidente(tp_local="2")
+        brasil = self._cria_acidente(tp_local="1", cep_local="37500000")
+        self.env.cr.execute(
+            "UPDATE l10n_br_sst_acidente SET cep_local = %s, "
+            "cod_postal_exterior = NULL WHERE id = %s",
+            ("C1425", exterior.id),
+        )
+        arquivo = (
+            Path(__file__).parent.parent
+            / "migrations"
+            / "18.0.1.0.1"
+            / "post-migration.py"
+        )
+        spec = importlib.util.spec_from_file_location("sst_cat_post_mig", arquivo)
+        migracao = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migracao)
+        migracao.migrate(self.env.cr, "18.0.1.0.0")
+        self.env.invalidate_all()
+        self.assertEqual(exterior.cod_postal_exterior, "C1425")
+        self.assertFalse(exterior.cep_local)
+        self.assertEqual(brasil.cep_local, "37500000")
+        self.assertFalse(brasil.cod_postal_exterior)
