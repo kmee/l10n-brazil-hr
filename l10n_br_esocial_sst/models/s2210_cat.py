@@ -11,6 +11,10 @@ TIPO_ACIDENTE_TIPICO = "1"
 TIPO_ACIDENTE_TRAJETO = "3"
 # evtCAT/cat/localAcidente/tpLocal
 TIPO_LOCAL_EXTERIOR = "2"
+# Leiaute S-1.3, localAcidente: cep is required when tpLocal = [1, 3, 5];
+# codMunic and uf when tpLocal = [1, 3, 4, 5]. None of them abroad (tpLocal 2).
+TIPOS_LOCAL_CEP_OBRIGATORIO = ("1", "3", "5")
+TIPOS_LOCAL_MUNICIPIO_OBRIGATORIO = ("1", "3", "4", "5")
 # Leiaute S-1.3, hrsTrabAntesAcid: obrigatório no acidente típico e, a partir
 # desta data, no de trajeto.
 INICIO_HRS_TRAB_TRAJETO = date(2022, 7, 20)
@@ -70,12 +74,37 @@ class ESocialS2210(models.Model):
                 % {"nome": self.employee_id.name}
             )
 
+    def _faltando_endereco_brasil(self, acidente):
+        """Address fields of a place in Brazil missing for its tpLocal.
+
+        Leiaute S-1.3, localAcidente: cep (8 digits, numbers only) is required
+        when tpLocal = [1, 3, 5]; codMunic (IBGE) and uf when tpLocal =
+        [1, 3, 4, 5]. Abroad (tpLocal 2) none of them is sent.
+        """
+        tp_local = acidente.tp_local
+        if tp_local == TIPO_LOCAL_EXTERIOR:
+            return []
+        faltando = []
+        cep = self._so_digitos(acidente.cep_local or "")
+        if (tp_local in TIPOS_LOCAL_CEP_OBRIGATORIO and not cep) or (
+            acidente.cep_local and len(cep) != 8
+        ):
+            faltando.append(_("CEP do local do acidente, com 8 dígitos"))
+        if tp_local in TIPOS_LOCAL_MUNICIPIO_OBRIGATORIO:
+            ibge = self._so_digitos(acidente.city_id.ibge_code or "")
+            if len(ibge) != 7:
+                faltando.append(_("município do local do acidente (código IBGE)"))
+            if not acidente.state_id:
+                faltando.append(_("UF do local do acidente"))
+        return faltando
+
     def _validar_antes_do_envio(self):
         for rec in self:
             acidente = rec.acidente_id
             faltando = []
             if not acidente.dsc_lograd or not acidente.nr_lograd:
                 faltando.append(_("logradouro e número do local do acidente"))
+            faltando += rec._faltando_endereco_brasil(acidente)
             # localAcidente/codPostal: required when tpLocal = 2. The model has
             # no field of its own, so the location postal code (cep_local)
             # carries it.
