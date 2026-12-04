@@ -182,6 +182,12 @@ class L10nBrSstAcidente(models.Model):
     complemento_local = fields.Char(string="Complemento")
     bairro_local = fields.Char(string="Bairro")
     cep_local = fields.Char(string="CEP", size=8)
+    cod_postal_exterior = fields.Char(
+        string="Código Postal (exterior)",
+        help="Código postal do local quando o acidente ocorre em "
+        "estabelecimento do empregador no exterior (codPostal do S-2210, de 4 "
+        "a 12 caracteres). O CEP brasileiro não se informa nesse caso.",
+    )
     city_id = fields.Many2one("res.city", string="Município")
     state_id = fields.Many2one("res.country.state", string="UF")
     country_id = fields.Many2one("res.country", string="País")
@@ -330,6 +336,20 @@ class L10nBrSstAcidente(models.Model):
                         )
                         % {"rotulo": rotulo, "valor": valor}
                     )
+
+    @api.constrains("cod_postal_exterior")
+    def _check_cod_postal_exterior(self):
+        """localAcidente/codPostal: 4 to 12 characters in leiaute S-1.3."""
+        for rec in self:
+            valor = (rec.cod_postal_exterior or "").strip()
+            if valor and not 4 <= len(valor) <= 12:
+                raise ValidationError(
+                    _(
+                        "Código postal do exterior inválido: %(valor)r. O "
+                        "eSocial aceita de 4 a 12 caracteres."
+                    )
+                    % {"valor": rec.cod_postal_exterior}
+                )
 
     @api.constrains("houve_obito", "date_obito", "date_acidente")
     def _check_obito(self):

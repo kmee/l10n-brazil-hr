@@ -6,6 +6,35 @@ from odoo.exceptions import UserError
 
 from odoo.addons.l10n_br_hr_sst.models.sst_dominios import COD_AGENTE_NOCIVO_AUSENCIA
 
+# agNoc/tpAval: 1 - quantitative criterion, 2 - qualitative criterion.
+TP_AVAL_QUANTITATIVO = "1"
+# agNoc/limTol: required and exclusive when tpAval = 1 and codAgNoc is one of
+# these (leiaute S-1.3): free silica and heat.
+AGENTES_COM_LIMITE_TOLERANCIA = ("01.18.001", "02.01.014")
+# agNoc/dscAgNoc: required when codAgNoc is one of these (leiaute S-1.3), with
+# 1 to 100 characters.
+AGENTES_COM_DESCRICAO = (
+    "01.01.001",
+    "01.02.001",
+    "01.03.001",
+    "01.04.001",
+    "01.05.001",
+    "01.06.001",
+    "01.07.001",
+    "01.08.001",
+    "01.09.001",
+    "01.10.001",
+    "01.12.001",
+    "01.13.001",
+    "01.14.001",
+    "01.15.001",
+    "01.16.001",
+    "01.17.001",
+    "01.18.001",
+    "05.01.001",
+)
+DSC_AG_NOC_MAX = 100
+
 
 class ESocialS2240(models.Model):
     """S-2240 - Condições Ambientais do Trabalho, Agentes Nocivos.
@@ -89,17 +118,18 @@ class ESocialS2240(models.Model):
             # 09.01.001 goes alone: leiaute S-1.3 forbids the epcEpi group
             # (CONDICAO_GRUPO N) and tpAval, and dscAgNoc since 2024-04-22.
             return dados
-        if risco.descricao:
-            dados["dsc_ag_noc"] = risco.descricao
+        descricao = (risco.descricao or "").strip()
+        if descricao:
+            dados["dsc_ag_noc"] = descricao
         dados["tp_aval"] = int(risco.tp_aval)
-        if risco.intensidade:
+        if risco.tp_aval == TP_AVAL_QUANTITATIVO:
+            # intConc, unMed and tecMedicao: required and exclusive when
+            # tpAval = 1 (leiaute S-1.3); a qualitative evaluation sends none.
             dados["int_conc"] = f"{risco.intensidade:.4f}"
-        if risco.limite_tolerancia:
-            dados["lim_tol"] = f"{risco.limite_tolerancia:.4f}"
-        if risco.un_med:
             dados["un_med"] = int(risco.un_med)
-        if risco.tecnica_medicao:
             dados["tec_medicao"] = risco.tecnica_medicao
+            if risco.cod_ag_noc in AGENTES_COM_LIMITE_TOLERANCIA:
+                dados["lim_tol"] = f"{risco.limite_tolerancia:.4f}"
         if risco.nr_proc_jud:
             dados["nr_proc_jud"] = risco.nr_proc_jud
 
@@ -191,6 +221,54 @@ class ESocialS2240(models.Model):
                 )
                 % {"nome": nome, "agente": agente}
             )
+        # agNoc/dscAgNoc: required for the agents of AGENTES_COM_DESCRICAO,
+        # 1 to 100 characters (leiaute S-1.3).
+        descricao = (risco.descricao or "").strip()
+        if risco.cod_ag_noc in AGENTES_COM_DESCRICAO and not descricao:
+            raise UserError(
+                _(
+                    "S-2240 de %(nome)s, agente %(agente)s: informe a descrição "
+                    "do agente nocivo no fator de risco. O eSocial a exige para "
+                    "este agente."
+                )
+                % {"nome": nome, "agente": agente}
+            )
+        if len(descricao) > DSC_AG_NOC_MAX:
+            raise UserError(
+                _(
+                    "S-2240 de %(nome)s, agente %(agente)s: a descrição do "
+                    "agente nocivo tem %(tamanho)s caracteres; o eSocial aceita "
+                    "até %(maximo)s."
+                )
+                % {
+                    "nome": nome,
+                    "agente": agente,
+                    "tamanho": len(descricao),
+                    "maximo": DSC_AG_NOC_MAX,
+                }
+            )
+        if risco.tp_aval == TP_AVAL_QUANTITATIVO:
+            # agNoc/intConc, unMed and tecMedicao: required when tpAval = 1.
+            faltando = []
+            if not risco.intensidade:
+                faltando.append(_("intensidade ou concentração (intConc)"))
+            if not risco.un_med:
+                faltando.append(_("unidade de medida (unMed)"))
+            if not risco.tecnica_medicao:
+                faltando.append(_("técnica de medição (tecMedicao)"))
+            if (
+                risco.cod_ag_noc in AGENTES_COM_LIMITE_TOLERANCIA
+                and not risco.limite_tolerancia
+            ):
+                faltando.append(_("limite de tolerância (limTol)"))
+            if faltando:
+                raise UserError(
+                    _(
+                        "S-2240 de %(nome)s, agente %(agente)s: a avaliação "
+                        "quantitativa exige %(campos)s no fator de risco."
+                    )
+                    % {"nome": nome, "agente": agente, "campos": ", ".join(faltando)}
+                )
         if risco.utiliz_epc == "2" and not risco.efic_epc:
             raise UserError(
                 _(

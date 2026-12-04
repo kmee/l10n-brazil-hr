@@ -22,6 +22,9 @@ class TestS2210(EsocialSstCommon):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.cidade = cls.env["res.city"].search(
+            [("ibge_code", "=", "3132404")], limit=1
+        )
         cls.acidente = cls.env["l10n_br.sst.acidente"].create(
             {
                 "employee_id": cls.employee.id,
@@ -46,6 +49,8 @@ class TestS2210(EsocialSstCommon):
                 "nr_lograd": "100",
                 "bairro_local": "CENTRO",
                 "cep_local": "37500000",
+                "city_id": cls.cidade.id,
+                "state_id": cls.cidade.state_id.id,
                 "date_atendimento": date(2026, 6, 10),
                 "hora_atendimento": "1500",
                 "dur_trat": 15,
@@ -252,12 +257,13 @@ class TestS2210(EsocialSstCommon):
     @unittest.skipUnless(HAS_ESOCIALLIB, "esociallib não instalada")
     @mute_logger("odoo.addons.l10n_br_esocial.models.intermediarios.base_intermediario")
     def test_local_no_exterior(self):
-        """tpLocal 2: codPostal obrigatório; cep, codMunic e uf não se informam."""
+        """tpLocal 2: codPostal obrigatório, em campo próprio; cep, codMunic e
+        uf não se informam, ainda que preenchidos no acidente."""
         cidade = self._cidade()
         self.acidente.write(
             {
                 "tp_local": "2",
-                "cep_local": False,
+                "cep_local": "37500000",
                 "city_id": cidade.id,
                 "state_id": cidade.state_id.id,
                 "country_id": self.env.ref("base.ar").id,
@@ -266,16 +272,16 @@ class TestS2210(EsocialSstCommon):
         evento = self.cat.action_gerar_s2210()
         with self.assertRaisesRegex(UserError, "código postal do local no exterior"):
             evento._validar_antes_do_envio()
-        self.acidente.cep_local = "C1425"
+        self.acidente.cod_postal_exterior = " C1425ABC "
         dados = evento._to_esociallib_dict()
         self.assertEqual(dados["tp_local"], 2)
-        self.assertEqual(dados["cod_postal_local"], "C1425")
+        self.assertEqual(dados["cod_postal_local"], "C1425ABC")
         self.assertEqual(dados["pais_local"], "063")
         for chave in ("cep_local", "cod_munic_local", "uf_local"):
             self.assertNotIn(chave, dados)
         ns = {"e": NS_2210}
         local = self._xml(evento).find(".//e:cat/e:localAcidente", ns)
-        self.assertEqual(local.find("e:codPostal", ns).text, "C1425")
+        self.assertEqual(local.find("e:codPostal", ns).text, "C1425ABC")
         self.assertEqual(local.find("e:pais", ns).text, "063")
         for tag in ("cep", "codMunic", "uf"):
             self.assertIsNone(local.find(f"e:{tag}", ns))
@@ -284,7 +290,9 @@ class TestS2210(EsocialSstCommon):
     @mute_logger("odoo.addons.l10n_br_esocial.models.intermediarios.base_intermediario")
     def test_local_em_embarcacao_sem_endereco_postal(self):
         """Em embarcação o leiaute não exige CEP, município nem UF."""
-        self.acidente.write({"tp_local": "6", "cep_local": False})
+        self.acidente.write(
+            {"tp_local": "6", "cep_local": False, "city_id": False, "state_id": False}
+        )
         evento = self.cat.action_gerar_s2210()
         dados = evento._to_esociallib_dict()
         self.assertEqual(dados["tp_local"], 6)
@@ -296,6 +304,56 @@ class TestS2210(EsocialSstCommon):
         self.assertEqual(local.find("e:tpLocal", ns).text, "6")
         for tag in ("cep", "codMunic", "uf", "ideLocalAcid"):
             self.assertIsNone(local.find(f"e:{tag}", ns))
+
+    def test_local_no_exterior_exige_pais(self):
+        """localAcidente/pais: obrigatório se tpLocal = [2], com código válido
+        da Tabela 06 (leiaute S-1.3)."""
+        argentina = self.env.ref("base.ar")
+        self.acidente.write(
+            {"tp_local": "2", "cod_postal_exterior": "C1425ABC", "country_id": False}
+        )
+        evento = self.cat.action_gerar_s2210()
+        with self.assertRaisesRegex(UserError, "país do local no exterior"):
+            evento._validar_antes_do_envio()
+        codigo = argentina.siscomex_code
+        self.acidente.country_id = argentina
+        argentina.siscomex_code = False
+        with self.assertRaisesRegex(UserError, "país do local no exterior"):
+            evento._validar_antes_do_envio()
+        argentina.siscomex_code = codigo
+        self.assertEqual(evento._to_esociallib_dict()["pais_local"], codigo)
+
+    def test_local_no_brasil_exige_cep_municipio_e_uf(self):
+        """localAcidente no S-1.3: cep obrigatório se tpLocal = [1, 3, 5];
+        codMunic e uf obrigatórios se tpLocal = [1, 3, 4, 5]."""
+        evento = self.cat.action_gerar_s2210()
+        for tp_local in ("1", "3", "5"):
+            self.acidente.write({"tp_local": tp_local, "cep_local": False})
+            with self.assertRaisesRegex(UserError, "CEP do local do acidente"):
+                evento._validar_antes_do_envio()
+        # Via pública: o CEP é opcional.
+        self.acidente.tp_local = "4"
+        evento._validar_antes_do_envio()
+        self.acidente.cep_local = "37500000"
+        for tp_local in ("1", "3", "4", "5"):
+            self.acidente.write({"tp_local": tp_local, "city_id": False})
+            with self.assertRaisesRegex(UserError, "município do local do acidente"):
+                evento._validar_antes_do_envio()
+            self.acidente.write({"city_id": self.cidade.id, "state_id": False})
+            with self.assertRaisesRegex(UserError, "UF do local do acidente"):
+                evento._validar_antes_do_envio()
+            self.acidente.state_id = self.cidade.state_id
+            evento._validar_antes_do_envio()
+
+    def test_cep_do_local_com_8_digitos(self):
+        """cep: se preenchido, apenas números, com 8 posições (S-1.3)."""
+        evento = self.cat.action_gerar_s2210()
+        for tp_local in ("1", "6"):
+            self.acidente.write({"tp_local": tp_local, "cep_local": "3750000"})
+            with self.assertRaisesRegex(UserError, "CEP do local do acidente"):
+                evento._validar_antes_do_envio()
+        self.acidente.cep_local = "37500000"
+        evento._validar_antes_do_envio()
 
     @unittest.skipUnless(HAS_ESOCIALLIB, "esociallib não instalada")
     @mute_logger("odoo.addons.l10n_br_esocial.models.intermediarios.base_intermediario")

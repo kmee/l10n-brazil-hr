@@ -54,6 +54,10 @@ O módulo entrega:
     8.213/91, art. 23), calculado a partir dessas datas;
   - reabertura: sem prazo próprio.
 
+- **Local do acidente** conforme o tipo de local do S-2210: no Brasil,
+  CEP, município e UF; em estabelecimento do empregador no exterior,
+  país e código postal estrangeiro (de 4 a 12 caracteres), em campo
+  próprio.
 - **Horas trabalhadas antes do acidente** no formato do S-1.3
   (``TS_hora_99``, de 0000 a 9959), recusadas na doença ocupacional,
   como manda o leiaute.

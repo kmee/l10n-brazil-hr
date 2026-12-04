@@ -11,6 +11,10 @@ TIPO_ACIDENTE_TIPICO = "1"
 TIPO_ACIDENTE_TRAJETO = "3"
 # evtCAT/cat/localAcidente/tpLocal
 TIPO_LOCAL_EXTERIOR = "2"
+# Leiaute S-1.3, localAcidente: cep is required when tpLocal = [1, 3, 5];
+# codMunic and uf when tpLocal = [1, 3, 4, 5]. None of them abroad (tpLocal 2).
+TIPOS_LOCAL_CEP_OBRIGATORIO = ("1", "3", "5")
+TIPOS_LOCAL_MUNICIPIO_OBRIGATORIO = ("1", "3", "4", "5")
 # Leiaute S-1.3, hrsTrabAntesAcid: obrigatório no acidente típico e, a partir
 # desta data, no de trajeto.
 INICIO_HRS_TRAB_TRAJETO = date(2022, 7, 20)
@@ -70,18 +74,51 @@ class ESocialS2210(models.Model):
                 % {"nome": self.employee_id.name}
             )
 
+    def _faltando_endereco_brasil(self, acidente):
+        """Address fields of a place in Brazil missing for its tpLocal.
+
+        Leiaute S-1.3, localAcidente: cep (8 digits, numbers only) is required
+        when tpLocal = [1, 3, 5]; codMunic (IBGE) and uf when tpLocal =
+        [1, 3, 4, 5]. Abroad (tpLocal 2) none of them is sent.
+        """
+        tp_local = acidente.tp_local
+        if tp_local == TIPO_LOCAL_EXTERIOR:
+            return []
+        faltando = []
+        cep = self._so_digitos(acidente.cep_local or "")
+        if (tp_local in TIPOS_LOCAL_CEP_OBRIGATORIO and not cep) or (
+            acidente.cep_local and len(cep) != 8
+        ):
+            faltando.append(_("CEP do local do acidente, com 8 dígitos"))
+        if tp_local in TIPOS_LOCAL_MUNICIPIO_OBRIGATORIO:
+            ibge = self._so_digitos(acidente.city_id.ibge_code or "")
+            if len(ibge) != 7:
+                faltando.append(_("município do local do acidente (código IBGE)"))
+            if not acidente.state_id:
+                faltando.append(_("UF do local do acidente"))
+        return faltando
+
     def _validar_antes_do_envio(self):
         for rec in self:
             acidente = rec.acidente_id
             faltando = []
             if not acidente.dsc_lograd or not acidente.nr_lograd:
                 faltando.append(_("logradouro e número do local do acidente"))
-            # localAcidente/codPostal: required when tpLocal = 2. The model has
-            # no field of its own, so the location postal code (cep_local)
-            # carries it.
-            if acidente.tp_local == TIPO_LOCAL_EXTERIOR and not acidente.cep_local:
+            faltando += rec._faltando_endereco_brasil(acidente)
+            # localAcidente/codPostal: required when tpLocal = 2 (leiaute
+            # S-1.3); the Brazilian CEP never stands in for it.
+            if acidente.tp_local == TIPO_LOCAL_EXTERIOR and not (
+                (acidente.cod_postal_exterior or "").strip()
+            ):
+                faltando.append(_("código postal do local no exterior"))
+            # localAcidente/pais: required when tpLocal = 2, a valid code of
+            # Tabela 06 (the SISCOMEX country code).
+            if (
+                acidente.tp_local == TIPO_LOCAL_EXTERIOR
+                and not acidente.country_id.siscomex_code
+            ):
                 faltando.append(
-                    _("código postal do local no exterior (campo CEP do local)")
+                    _("país do local no exterior (com o código da Tabela 06)")
                 )
             if (
                 acidente.date_acidente >= INICIO_ULT_DIA_TRAB
@@ -192,9 +229,8 @@ class ESocialS2210(models.Model):
         if acidente.tp_local == TIPO_LOCAL_EXTERIOR:
             # Abroad the leiaute takes codPostal and the country (Tabela 06,
             # same code as SISCOMEX) and forbids cep, codMunic and uf.
-            dados["cod_postal_local"] = acidente.cep_local.strip()
-            if acidente.country_id.siscomex_code:
-                dados["pais_local"] = acidente.country_id.siscomex_code
+            dados["cod_postal_local"] = acidente.cod_postal_exterior.strip()
+            dados["pais_local"] = acidente.country_id.siscomex_code
         else:
             self._to_endereco_brasil(dados, acidente)
         if acidente.tp_insc_local and acidente.nr_insc_local:

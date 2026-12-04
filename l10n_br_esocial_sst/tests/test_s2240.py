@@ -157,6 +157,82 @@ class TestS2240(EsocialSstCommon):
         self.risco.tp_aval = "1"
         self.assertEqual(evento._to_esociallib_dict()["ag_noc"][0]["tp_aval"], 1)
 
+    def test_quantitativo_exige_medicao(self):
+        """agNoc/intConc, unMed e tecMedicao: obrigatórios e exclusivos se
+        tpAval = [1] (leiaute S-1.3)."""
+        evento = self._cria_s2240()
+        for campo, rotulo in (
+            ("un_med", "unidade de medida"),
+            ("tecnica_medicao", "técnica de medição"),
+            ("intensidade", "intensidade ou concentração"),
+        ):
+            valor = self.risco[campo]
+            self.risco[campo] = False
+            with self.assertRaisesRegex(UserError, rotulo):
+                evento.action_validar()
+            self.risco[campo] = valor
+        self.assertTrue(evento.action_validar())
+
+    def test_qualitativo_nao_leva_medicao(self):
+        """Com tpAval = [2] o leiaute não aceita intConc, unMed nem tecMedicao,
+        ainda que o fator de risco guarde a medição."""
+        evento = self._cria_s2240()
+        self.risco.tp_aval = "2"
+        ag_noc = evento._to_esociallib_dict()["ag_noc"][0]
+        self.assertEqual(ag_noc["tp_aval"], 2)
+        for chave in ("int_conc", "un_med", "tec_medicao"):
+            self.assertNotIn(chave, ag_noc)
+        self.risco.tp_aval = "1"
+        ag_noc = evento._to_esociallib_dict()["ag_noc"][0]
+        self.assertEqual(ag_noc["int_conc"], "89.0000")
+        self.assertEqual(ag_noc["un_med"], 4)
+        self.assertEqual(ag_noc["tec_medicao"], "NHO-01")
+
+    def test_limite_de_tolerancia_so_para_silica_e_calor(self):
+        """agNoc/limTol: obrigatório e exclusivo se tpAval = [1] e codAgNoc =
+        [01.18.001, 02.01.014] (leiaute S-1.3)."""
+        evento = self._cria_s2240()
+        # Ruído (02.01.001): o limite guardado no fator de risco não vai.
+        self.assertNotIn("lim_tol", evento._to_esociallib_dict()["ag_noc"][0])
+        self.risco.write(
+            {
+                "agente_nocivo_id": self.env.ref(
+                    "l10n_br_esocial.agente_noc_02_01_014"
+                ).id,
+                "limite_tolerancia": 0,
+            }
+        )
+        with self.assertRaisesRegex(UserError, "limite de tolerância"):
+            evento.action_validar()
+        self.risco.limite_tolerancia = 26.7
+        ag_noc = evento._to_esociallib_dict()["ag_noc"][0]
+        self.assertEqual(ag_noc["lim_tol"], "26.7000")
+        self.risco.tp_aval = "2"
+        self.assertNotIn("lim_tol", evento._to_esociallib_dict()["ag_noc"][0])
+
+    def test_descricao_do_agente_obrigatoria(self):
+        """agNoc/dscAgNoc: obrigatório se codAgNoc = [01.01.001, ...,
+        01.18.001, 05.01.001], de 1 a 100 caracteres (leiaute S-1.3)."""
+        evento = self._cria_s2240()
+        self.risco.write(
+            {
+                "agente_nocivo_id": self.env.ref(
+                    "l10n_br_esocial.agente_noc_01_01_001"
+                ).id,
+                "tp_aval": "2",
+                "descricao": False,
+            }
+        )
+        with self.assertRaisesRegex(UserError, "descrição do agente nocivo"):
+            evento.action_validar()
+        self.risco.descricao = "x" * 101
+        with self.assertRaisesRegex(UserError, "descrição do agente nocivo"):
+            evento.action_validar()
+        self.risco.descricao = " Fumos de solda com arsênio "
+        self.assertTrue(evento.action_validar())
+        ag_noc = evento._to_esociallib_dict()["ag_noc"][0]
+        self.assertEqual(ag_noc["dsc_ag_noc"], "Fumos de solda com arsênio")
+
     def test_valida_so_ausencia_de_risco(self):
         """Ausência sozinha no evento é válida, sem EPC, EPI nem entrega."""
         risco_ausencia = self.env["l10n_br.sst.risco"].create(
