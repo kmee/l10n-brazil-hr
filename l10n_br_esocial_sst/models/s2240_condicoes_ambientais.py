@@ -6,6 +6,9 @@ from odoo.exceptions import UserError
 
 from odoo.addons.l10n_br_hr_sst.models.sst_dominios import COD_AGENTE_NOCIVO_AUSENCIA
 
+# agNoc/tpAval: 1 - quantitative criterion, 2 - qualitative criterion.
+TP_AVAL_QUANTITATIVO = "1"
+
 
 class ESocialS2240(models.Model):
     """S-2240 - Condições Ambientais do Trabalho, Agentes Nocivos.
@@ -92,14 +95,14 @@ class ESocialS2240(models.Model):
         if risco.descricao:
             dados["dsc_ag_noc"] = risco.descricao
         dados["tp_aval"] = int(risco.tp_aval)
-        if risco.intensidade:
+        if risco.tp_aval == TP_AVAL_QUANTITATIVO:
+            # intConc, unMed and tecMedicao: required and exclusive when
+            # tpAval = 1 (leiaute S-1.3); a qualitative evaluation sends none.
             dados["int_conc"] = f"{risco.intensidade:.4f}"
+            dados["un_med"] = int(risco.un_med)
+            dados["tec_medicao"] = risco.tecnica_medicao
         if risco.limite_tolerancia:
             dados["lim_tol"] = f"{risco.limite_tolerancia:.4f}"
-        if risco.un_med:
-            dados["un_med"] = int(risco.un_med)
-        if risco.tecnica_medicao:
-            dados["tec_medicao"] = risco.tecnica_medicao
         if risco.nr_proc_jud:
             dados["nr_proc_jud"] = risco.nr_proc_jud
 
@@ -191,6 +194,23 @@ class ESocialS2240(models.Model):
                 )
                 % {"nome": nome, "agente": agente}
             )
+        if risco.tp_aval == TP_AVAL_QUANTITATIVO:
+            # agNoc/intConc, unMed and tecMedicao: required when tpAval = 1.
+            faltando = []
+            if not risco.intensidade:
+                faltando.append(_("intensidade ou concentração (intConc)"))
+            if not risco.un_med:
+                faltando.append(_("unidade de medida (unMed)"))
+            if not risco.tecnica_medicao:
+                faltando.append(_("técnica de medição (tecMedicao)"))
+            if faltando:
+                raise UserError(
+                    _(
+                        "S-2240 de %(nome)s, agente %(agente)s: a avaliação "
+                        "quantitativa exige %(campos)s no fator de risco."
+                    )
+                    % {"nome": nome, "agente": agente, "campos": ", ".join(faltando)}
+                )
         if risco.utiliz_epc == "2" and not risco.efic_epc:
             raise UserError(
                 _(

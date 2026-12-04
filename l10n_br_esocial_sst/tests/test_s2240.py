@@ -157,6 +157,37 @@ class TestS2240(EsocialSstCommon):
         self.risco.tp_aval = "1"
         self.assertEqual(evento._to_esociallib_dict()["ag_noc"][0]["tp_aval"], 1)
 
+    def test_quantitativo_exige_medicao(self):
+        """agNoc/intConc, unMed e tecMedicao: obrigatórios e exclusivos se
+        tpAval = [1] (leiaute S-1.3)."""
+        evento = self._cria_s2240()
+        for campo, rotulo in (
+            ("un_med", "unidade de medida"),
+            ("tecnica_medicao", "técnica de medição"),
+            ("intensidade", "intensidade ou concentração"),
+        ):
+            valor = self.risco[campo]
+            self.risco[campo] = False
+            with self.assertRaisesRegex(UserError, rotulo):
+                evento.action_validar()
+            self.risco[campo] = valor
+        self.assertTrue(evento.action_validar())
+
+    def test_qualitativo_nao_leva_medicao(self):
+        """Com tpAval = [2] o leiaute não aceita intConc, unMed nem tecMedicao,
+        ainda que o fator de risco guarde a medição."""
+        evento = self._cria_s2240()
+        self.risco.tp_aval = "2"
+        ag_noc = evento._to_esociallib_dict()["ag_noc"][0]
+        self.assertEqual(ag_noc["tp_aval"], 2)
+        for chave in ("int_conc", "un_med", "tec_medicao"):
+            self.assertNotIn(chave, ag_noc)
+        self.risco.tp_aval = "1"
+        ag_noc = evento._to_esociallib_dict()["ag_noc"][0]
+        self.assertEqual(ag_noc["int_conc"], "89.0000")
+        self.assertEqual(ag_noc["un_med"], 4)
+        self.assertEqual(ag_noc["tec_medicao"], "NHO-01")
+
     def test_valida_so_ausencia_de_risco(self):
         """Ausência sozinha no evento é válida, sem EPC, EPI nem entrega."""
         risco_ausencia = self.env["l10n_br.sst.risco"].create(
